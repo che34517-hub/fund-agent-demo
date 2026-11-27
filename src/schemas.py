@@ -14,17 +14,17 @@ from pydantic import BaseModel, Field
 
 
 class Platform(str, Enum):
-    GOOGLE_ADS = "google_ads"   # Google Ads
-    TIKTOK_ADS = "tiktok_ads"   # TikTok Ads
-    META_ADS = "meta_ads"       # Meta Ads
-    AMAZON_ADS = "amazon_ads"   # Amazon Ads
+    TAOBAO_ZTC = "taobao_ztc"   # 淘宝直通车
+    DOUYIN_QC = "douyin_qc"     # 抖音千川
+    XHS_JG = "xhs_jg"           # 小红书聚光
+    JD = "jd"                   # 京东
 
 
 PLATFORM_NAMES = {
-    Platform.GOOGLE_ADS.value: "Google Ads",
-    Platform.TIKTOK_ADS.value: "TikTok Ads",
-    Platform.META_ADS.value: "Meta Ads",
-    Platform.AMAZON_ADS.value: "Amazon Ads",
+    Platform.TAOBAO_ZTC.value: "淘宝直通车",
+    Platform.DOUYIN_QC.value: "抖音千川",
+    Platform.XHS_JG.value: "小红书聚光",
+    Platform.JD.value: "京东",
 }
 
 
@@ -51,7 +51,7 @@ class AdMetric(BaseModel):
     """Core daily metrics for a single ad campaign (cross-platform unified schema)."""
 
     date: str = Field(..., description="Date in YYYY-MM-DD format")
-    platform: str = Field(..., description="Platform identifier, e.g. google_ads / tiktok_ads / meta_ads")
+    platform: str = Field(..., description="Platform identifier, e.g. taobao_ztc / douyin_qc / xhs_jg")
     platform_name: str = Field("", description="Platform display name")
     plan_id: str = Field(..., description="Campaign ID")
     plan_name: str = Field("", description="Campaign name")

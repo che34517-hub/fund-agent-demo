@@ -25,10 +25,10 @@ import pandas as pd
 
 # Platform display name -> internal platform identifier (matches the Platform enum in src/schemas.py)
 PLATFORM_CODE = {
-    "TikTok Ads": "tiktok_ads",
-    "Meta Ads": "meta_ads",
-    "Google Ads": "google_ads",
-    "Amazon Ads": "amazon_ads",
+    "抖音千川": "douyin_qc",
+    "小红书聚光": "xhs_jg",
+    "淘宝直通车": "taobao_ztc",
+    "京东": "jd",
 }
 
 # Unified output column order (mock_ads_7d.csv columns plus gmv / roi)

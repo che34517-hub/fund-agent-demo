@@ -1,7 +1,9 @@
-# TikTok Ads Audience Overlap Guide
+# 抖音千川 (Douyin Qianchuan) Audience Overlap Guide
+
+Platform: 抖音千川 (Douyin Qianchuan) — short-video & livestream advertising.
 
 ## When this applies
-When multiple TikTok Ads campaigns run in overlapping time windows with highly overlapping audiences, they cannibalize each other, causing:
+When multiple 抖音千川 campaigns run in overlapping time windows with highly overlapping audiences, they cannibalize each other, causing:
 - CPM / oCPM bids to be pushed up passively;
 - Conversion rate (CVR) to decline and CPA to rise;
 - Shorter campaign lifecycles, unstable delivery, and increased wasted spend.

@@ -7,9 +7,9 @@ KB_DIR = Path(__file__).resolve().parent.parent / "knowledge_base"
 
 # Domain dictionary: map business context to the relevant platform rule documents
 DOMAIN_TERMS = {
-    "Google Ads": ["google", "search", "keyword", "shopping", "low efficiency", "wasted spend", "bid"],
-    "TikTok Ads": ["tiktok", "audience overlap", "overlap", "cannibaliz", "livestream", "in-feed", "creator"],
-    "Meta Ads": ["meta", "facebook", "instagram", "interest", "prospecting", "retargeting", "feed"],
+    "淘宝直通车": ["淘宝", "直通车", "search", "keyword", "bid", "low efficiency", "wasted spend"],
+    "抖音千川": ["抖音", "千川", "overlap", "cannibaliz", "livestream", "in-feed", "audience"],
+    "小红书聚光": ["小红书", "聚光", "interest", "prospecting", "feed", "note"],
 }
 
 # Generic diagnostic signal words, used for cross-document matching

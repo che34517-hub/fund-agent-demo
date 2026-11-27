@@ -100,12 +100,12 @@ div[data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) * {
 st.markdown(NAV_CSS, unsafe_allow_html=True)
 
 # Unified visual: fixed platform category colors (Okabe-Ito colorblind-friendly, stable order, unaffected by filters)
-PLATFORM_ORDER = ["Google Ads", "TikTok Ads", "Meta Ads", "Amazon Ads"]
+PLATFORM_ORDER = ["淘宝直通车", "抖音千川", "小红书聚光", "京东"]
 PALETTE = {
-    "Google Ads": "#E69F00",
-    "TikTok Ads": "#56B4E9",
-    "Meta Ads": "#009E73",
-    "Amazon Ads": "#CC79A7",
+    "淘宝直通车": "#E69F00",
+    "抖音千川": "#56B4E9",
+    "小红书聚光": "#009E73",
+    "京东": "#CC79A7",
 }
 INK = "#3B3B3B"
 GRID = "#E4E4E4"
@@ -282,7 +282,7 @@ fingerprint = tuple(sorted(selected))
 # Title (global)
 # --------------------------------------------------------------------------- #
 st.title("📈 AdPilot · Multi-Platform Ads AI Assistant")
-st.caption("Google Ads · TikTok Ads · Meta Ads · Amazon Ads — Overview / Platform Detail / AI Diagnostics / Strategy Approvals")
+st.caption("淘宝直通车 · 抖音千川 · 小红书聚光 · 京东 — Overview / Platform Detail / AI Diagnostics / Strategy Approvals")
 
 # --------------------------------------------------------------------------- #
 # Page 1: 📊 Overview

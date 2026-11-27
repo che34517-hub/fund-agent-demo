@@ -209,7 +209,7 @@ def _new_plan_id() -> str:
 def _build_messages(plan_df, platform_df, anomalies, rules_text, report_date) -> tuple[str, str]:
     system = (
         "You are AdPilot's Performance Marketing Director, an expert in cross-border e-commerce "
-        "advertising across Google Ads, TikTok Ads, Meta Ads, and Amazon Ads.\n"
+        "advertising across 淘宝直通车, 抖音千川, 小红书聚光, and 京东.\n"
         "Given campaign data, detected anomalies, and platform best-practice rules, produce a concise "
         "Daily Executive Brief plus structured, actionable strategy recommendations.\n"
         "Hard requirements:\n"

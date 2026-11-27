@@ -1,4 +1,6 @@
-# Google Ads Inefficient Campaign Optimization Rules
+# 淘宝直通车 (Taobao ZTC) Inefficient Campaign Optimization Rules
+
+Platform: 淘宝直通车 (Taobao ZTC) — search & keyword advertising.
 
 ## Low-efficiency campaign criteria
 A campaign is flagged as "inefficient" when any of the following holds:

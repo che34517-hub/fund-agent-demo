@@ -1,7 +1,7 @@
-"""Generate 7 days of mock ad-campaign data across three platforms (Google Ads / TikTok Ads / Meta Ads).
+"""Generate 7 days of mock ad-campaign data across three platforms (淘宝直通车 / 抖音千川 / 小红书聚光).
 
 Deliberately constructed problems (for AdPilot diagnostics and strategy demos):
-1. Audience overlap: several TikTok Ads campaigns share one audience package, cannibalizing each other and driving CPA up day over day;
+1. Audience overlap: several 抖音千川 campaigns share one audience package, cannibalizing each other and driving CPA up day over day;
 2. CPA anomaly: some campaigns have persistently low conversion rates or a conversion drop, with CPA well above the platform median;
 3. Zero-conversion waste: individual campaigns keep spending heavily with zero conversions.
 
@@ -21,29 +21,29 @@ OUTPUT_PATH = DATA_DIR / "mock_ads_7d.csv"
 
 # Platform baselines: cpm (cost per thousand impressions / USD), ctr, cvr
 PLATFORMS = {
-    "google_ads": {"name": "Google Ads", "cpm": 25.0, "ctr": 0.035, "cvr": 0.08},
-    "tiktok_ads": {"name": "TikTok Ads", "cpm": 18.0, "ctr": 0.025, "cvr": 0.05},
-    "meta_ads": {"name": "Meta Ads", "cpm": 30.0, "ctr": 0.015, "cvr": 0.045},
+    "taobao_ztc": {"name": "淘宝直通车", "cpm": 25.0, "ctr": 0.035, "cvr": 0.08},
+    "douyin_qc": {"name": "抖音千川", "cpm": 18.0, "ctr": 0.025, "cvr": 0.05},
+    "xhs_jg": {"name": "小红书聚光", "cpm": 30.0, "ctr": 0.015, "cvr": 0.045},
 }
 
 # (platform, plan_id, plan_name, objective, audience_id, audience_tags, base_spend, anomaly)
 # anomaly: None | "audience_overlap" | "cpa_high" | "cpa_slump" | "no_conversion" | "high_performer"
 PLANS = [
-    # Google Ads (search / keyword)
-    ("google_ads", "GGL-1001", "Beauty_Brand_Exact", "Brand keyword capture", "AUD-GGL-BEAUTY-BRAND", ["beauty", "brand", "high-intent"], 1200.0, None),
-    ("google_ads", "GGL-1002", "Beauty_Longtail_ROI", "Long-tail keyword control", "AUD-GGL-BEAUTY-LONGTAIL", ["beauty", "long-tail"], 900.0, None),
-    ("google_ads", "GGL-1003", "Home_Decor_Broad_BidHigh", "Broad keyword scaling", "AUD-GGL-HOME-BROAD", ["home decor", "broad match", "prospecting"], 1500.0, "cpa_high"),
-    ("google_ads", "GGL-1004", "Apparel_Seasonal_Slump", "Seasonal keyword acquisition", "AUD-GGL-APPAREL-SEASONAL", ["apparel", "seasonal"], 1100.0, "cpa_slump"),
-    ("google_ads", "GGL-1005", "Home_Decor_Broad_NoConv", "Broad keyword test", "AUD-GGL-HOME-TEST", ["home decor", "broad match", "test"], 800.0, "no_conversion"),
-    # TikTok Ads (short video / livestream; first three share one audience -> overlap)
-    ("tiktok_ads", "TTK-A-101", "Beauty_25-35_Creator", "Livestream traffic", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 2000.0, "audience_overlap"),
-    ("tiktok_ads", "TTK-A-102", "Beauty_25-35_ProductCard", "Catalog sales", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1800.0, "audience_overlap"),
-    ("tiktok_ads", "TTK-A-103", "Beauty_25-35_LiveRoom", "Live conversion", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1600.0, "audience_overlap"),
-    ("tiktok_ads", "TTK-B-201", "Apparel_18-24_InFeed", "In-feed seeding", "AUD-FEMALE-18-24", ["female", "18-24", "apparel interest"], 1200.0, None),
-    # Meta Ads (social feed / interest)
-    ("meta_ads", "META-5001", "Beauty_Interest_Prospecting", "Interest prospecting", "AUD-META-BEAUTY-INTEREST", ["beauty", "interest", "high-intent"], 800.0, None),
-    ("meta_ads", "META-5002", "Home_Decor_Feed_Seeding", "Feed seeding", "AUD-META-HOME-FEED", ["home decor", "feed"], 700.0, None),
-    ("meta_ads", "META-5003", "Baby_Note_Boost_HighConv", "Post boost", "AUD-META-BABY-NOTE", ["baby care", "post boost"], 600.0, "high_performer"),
+    # 淘宝直通车 (search / keyword)
+    ("taobao_ztc", "ZTC-1001", "Beauty_Brand_Exact", "Brand keyword capture", "AUD-ZTC-BEAUTY-BRAND", ["beauty", "brand", "high-intent"], 1200.0, None),
+    ("taobao_ztc", "ZTC-1002", "Beauty_Longtail_ROI", "Long-tail keyword control", "AUD-ZTC-BEAUTY-LONGTAIL", ["beauty", "long-tail"], 900.0, None),
+    ("taobao_ztc", "ZTC-1003", "Home_Decor_Broad_BidHigh", "Broad keyword scaling", "AUD-ZTC-HOME-BIGWORD", ["home decor", "broad match", "prospecting"], 1500.0, "cpa_high"),
+    ("taobao_ztc", "ZTC-1004", "Apparel_Seasonal_Slump", "Seasonal keyword acquisition", "AUD-ZTC-CLOTH-SEASON", ["apparel", "seasonal"], 1100.0, "cpa_slump"),
+    ("taobao_ztc", "ZTC-1005", "Home_Decor_Broad_NoConv", "Broad keyword test", "AUD-ZTC-HOME-TEST", ["home decor", "broad match", "test"], 800.0, "no_conversion"),
+    # 抖音千川 (short video / livestream; first three share one audience -> overlap)
+    ("douyin_qc", "QC-A-101", "Beauty_25-35_Creator", "Livestream traffic", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 2000.0, "audience_overlap"),
+    ("douyin_qc", "QC-A-102", "Beauty_25-35_ProductCard", "Catalog sales", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1800.0, "audience_overlap"),
+    ("douyin_qc", "QC-A-103", "Beauty_25-35_LiveRoom", "Live conversion", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1600.0, "audience_overlap"),
+    ("douyin_qc", "QC-B-201", "Apparel_18-24_InFeed", "In-feed seeding", "AUD-FEMALE-18-24", ["female", "18-24", "apparel interest"], 1200.0, None),
+    # 小红书聚光 (social feed / interest)
+    ("xhs_jg", "XHS-5001", "Beauty_Interest_Prospecting", "Interest prospecting", "AUD-XHS-BEAUTY-SEARCH", ["beauty", "interest", "high-intent"], 800.0, None),
+    ("xhs_jg", "XHS-5002", "Home_Decor_Feed_Seeding", "Feed seeding", "AUD-XHS-HOME-FEED", ["home decor", "feed"], 700.0, None),
+    ("xhs_jg", "XHS-5003", "Baby_Note_Boost_HighConv", "Post boost", "AUD-XHS-MOM-NOTE", ["baby care", "post boost"], 600.0, "high_performer"),
 ]
 
 
