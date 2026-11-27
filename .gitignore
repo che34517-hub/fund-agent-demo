@@ -5,16 +5,16 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# ---- 虚拟环境 ----
+# ---- Virtual environment ----
 venv/
 .venv/
 
-# ---- 运行时生成的数据（首次运行自动生成，不入库）----
+# ---- Runtime-generated data (auto-generated on first run, not committed) ----
 data/mock_ads_7d.csv
 data/approvals.csv
 
-# ---- Streamlit 本地配置与密钥（切勿提交）----
+# ---- Streamlit local config & secrets (never commit) ----
 .streamlit/secrets.toml
 
-# ---- 系统文件 ----
+# ---- System files ----
 .DS_Store

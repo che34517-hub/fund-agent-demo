@@ -1,1 +1,1 @@
-"""模拟数据生成与落地目录。"""
+"""Mock data generation and output directory."""

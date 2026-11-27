@@ -1,7 +1,7 @@
-"""核心逻辑：读取数据 -> 结合 RAG 规则 -> 调用大模型 -> 生成晨间日报与结构化策略建议。
+"""Core logic: load data -> apply RAG rules -> call the LLM -> produce a Daily Executive Brief and structured strategy recommendations.
 
-当未配置 LLM_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY 时，自动回退到内置规则引擎，
-保证 MVP 开箱即用。
+When LLM_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY is not configured, it automatically falls back
+to a built-in rule engine so the MVP works out of the box.
 """
 from __future__ import annotations
 
@@ -23,17 +23,17 @@ DATA_DIR = ROOT / "data"
 DATA_PATH = DATA_DIR / "mock_ads_7d.csv"
 APPROVAL_PATH = DATA_DIR / "approvals.csv"
 
-# ---- LLM 配置（OpenAI 兼容协议，默认指向 DeepSeek，可用环境变量覆盖）----
+# ---- LLM config (OpenAI-compatible protocol, defaults to DeepSeek, overridable via env vars) ----
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("DEEPSEEK_API_KEY")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL") or os.getenv("DEEPSEEK_BASE_URL")
 LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
 
 
 # --------------------------------------------------------------------------- #
-# 数据读取与聚合
+# Data loading & aggregation
 # --------------------------------------------------------------------------- #
 def _safe_ratio(num, den) -> np.ndarray:
-    """安全除法：分母为 0 时返回 NaN（避免 inf）。"""
+    """Safe division: return NaN when the denominator is 0 (avoid inf)."""
     num = np.asarray(num, dtype=float)
     den = np.asarray(den, dtype=float)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -46,7 +46,7 @@ def load_data(path: Path = DATA_PATH) -> pd.DataFrame:
 
 
 def platform_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """分平台聚合近 N 天核心指标。"""
+    """Aggregate core metrics by platform over the last N days."""
     g = (
         df.groupby(["platform", "platform_name"], as_index=False)
         .agg(
@@ -64,7 +64,7 @@ def platform_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def plan_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """计划级聚合近 N 天核心指标。"""
+    """Aggregate core metrics at campaign level over the last N days."""
     g = (
         df.groupby(["platform", "platform_name", "plan_id", "plan_name", "audience_id"], as_index=False)
         .agg(
@@ -82,15 +82,15 @@ def plan_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- #
-# 诊断（规则引擎）
+# Diagnostics (rule engine)
 # --------------------------------------------------------------------------- #
 def detect_anomalies(df: pd.DataFrame) -> list[dict]:
-    """识别异常，供诊断预警卡片与 LLM 提示词使用。"""
+    """Identify anomalies for the diagnostic alert cards and the LLM prompt."""
     anomalies: list[dict] = []
     plan_df = plan_summary(df)
     median = plan_df.groupby("platform")["cpa"].median()
 
-    # 1) 计划级：无转化高消耗 / CPA 超标
+    # 1) Campaign level: high spend with no conversions / CPA over threshold
     for _, row in plan_df.iterrows():
         cpa = row["cpa"]
         med = median.get(row["platform"])
@@ -100,8 +100,8 @@ def detect_anomalies(df: pd.DataFrame) -> list[dict]:
             anomalies.append({
                 **base,
                 "level": "critical",
-                "title": f"无转化高消耗：{row['plan_name']}",
-                "detail": f"累计消耗 ¥{row['spend']:,.0f}，转化 0 次，建议暂停止损。",
+                "title": f"High spend, zero conversions: {row['plan_name']}",
+                "detail": f"Spent ${row['spend']:,.0f} with 0 conversions — recommend pausing to stop the bleeding.",
             })
             continue
         if pd.isna(cpa) or pd.isna(med):
@@ -111,18 +111,18 @@ def detect_anomalies(df: pd.DataFrame) -> list[dict]:
             anomalies.append({
                 **base,
                 "level": "critical",
-                "title": f"CPA 异常：{row['plan_name']}",
-                "detail": f"CPA ¥{cpa:.1f}，为平台中位数 ¥{med:.1f} 的 {ratio:.1f} 倍，建议降预算 30%。",
+                "title": f"CPA anomaly: {row['plan_name']}",
+                "detail": f"CPA ${cpa:.1f} is {ratio:.1f}× the platform median (${med:.1f}) — recommend cutting budget by 30%.",
             })
         elif ratio >= 1.5 and row["spend"] >= 500:
             anomalies.append({
                 **base,
                 "level": "warning",
-                "title": f"CPA 偏高：{row['plan_name']}",
-                "detail": f"CPA ¥{cpa:.1f}，为平台中位数 ¥{med:.1f} 的 {ratio:.1f} 倍，建议降预算 15%。",
+                "title": f"Elevated CPA: {row['plan_name']}",
+                "detail": f"CPA ${cpa:.1f} is {ratio:.1f}× the platform median (${med:.1f}) — recommend cutting budget by 15%.",
             })
 
-    # 2) 转化骤降：近 3 天日均转化较前段下滑 > 50%
+    # 2) Conversion drop: last-3-day average vs. prior period down > 50%
     df_sorted = df.sort_values("date")
     for (platform, plan_id), g in df_sorted.groupby(["platform", "plan_id"]):
         if g["spend"].sum() < 500:
@@ -139,24 +139,24 @@ def detect_anomalies(df: pd.DataFrame) -> list[dict]:
                 "platform_name": plat_name,
                 "plan_ids": [plan_id],
                 "level": "warning",
-                "title": f"转化骤降：{plan_name}",
-                "detail": f"近 3 天日均转化 {recent:.1f}，较前段 {prior:.1f} 下滑 {drop:.0%}，建议排查素材/人群衰退。",
+                "title": f"Conversion drop: {plan_name}",
+                "detail": f"Avg {recent:.1f} conversions/day over the last 3 days vs {prior:.1f} prior — down {drop:.0%}. Check creative fatigue / audience decay.",
             })
 
-    # 3) 受众重叠：同一平台多个活跃计划共用同一人群包
+    # 3) Audience overlap: multiple active campaigns on the same platform share one audience
     grouped = plan_df[plan_df["audience_id"].ne("")].groupby(["platform", "audience_id"])
     for (platform, audience_id), group in grouped:
         if len(group) < 2:
             continue
         plat_name = group["platform_name"].iloc[0]
-        plan_names = "、".join(group["plan_name"].tolist())
+        plan_names = ", ".join(group["plan_name"].tolist())
         anomalies.append({
             "platform": platform,
             "platform_name": plat_name,
             "plan_ids": group["plan_id"].tolist(),
             "level": "info",
-            "title": f"受众重叠：{len(group)} 个计划共用人群包 {audience_id}",
-            "detail": f"涉及 {plan_names}，互相抢量，建议错开定向或差异化出价。",
+            "title": f"Audience overlap: {len(group)} campaigns share audience {audience_id}",
+            "detail": f"Involving {plan_names} — they cannibalize each other; recommend differentiating targeting or bids.",
         })
 
     order = {"critical": 0, "warning": 1, "info": 2}
@@ -165,7 +165,7 @@ def detect_anomalies(df: pd.DataFrame) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
-# LLM 调用
+# LLM call
 # --------------------------------------------------------------------------- #
 def _get_client():
     if not LLM_API_KEY:
@@ -181,7 +181,7 @@ def _get_client():
 
 
 def call_llm(system: str, user: str) -> dict | None:
-    """调用 OpenAI 兼容接口，要求返回 JSON 对象；失败返回 None 走规则回退。"""
+    """Call an OpenAI-compatible endpoint and require a JSON object; return None on failure to fall back to rules."""
     client, model = _get_client()
     if client is None:
         return None
@@ -198,7 +198,7 @@ def call_llm(system: str, user: str) -> dict | None:
         content = resp.choices[0].message.content
         return json.loads(content)
     except Exception as exc:  # noqa: BLE001
-        print(f"[LLM] 调用/解析失败，回退规则引擎：{exc}")
+        print(f"[LLM] call/parse failed, falling back to rule engine: {exc}")
         return None
 
 
@@ -208,38 +208,40 @@ def _new_plan_id() -> str:
 
 def _build_messages(plan_df, platform_df, anomalies, rules_text, report_date) -> tuple[str, str]:
     system = (
-        "你是 AdPilot 的多平台广告投放优化助手，精通淘宝直通车、抖音千川、小红书聚光。\n"
-        "请基于投放数据、诊断异常与平台官方规则，输出晨间日报摘要与结构化策略建议。\n"
-        "硬性要求：\n"
-        "1. 只输出一个合法 JSON 对象，不要输出 markdown 代码块或解释文字。\n"
-        "2. JSON 必须严格符合给定的 JSON Schema。\n"
-        "3. action_type 只能使用 Schema 中 enum 列出的英文枚举值。\n"
-        "4. adjustment_ratio 在 [-1,1] 之间：-1=暂停/全量下调，0=不变，正数=上调。\n"
-        "5. 每条策略的 adjustment_reason 必须具体、可执行。\n"
+        "You are AdPilot's Performance Marketing Director, an expert in cross-border e-commerce "
+        "advertising across Google Ads, TikTok Ads, Meta Ads, and Amazon Ads.\n"
+        "Given campaign data, detected anomalies, and platform best-practice rules, produce a concise "
+        "Daily Executive Brief plus structured, actionable strategy recommendations.\n"
+        "Hard requirements:\n"
+        "1. Output a single valid JSON object only — no markdown code fences or commentary.\n"
+        "2. The JSON must strictly conform to the provided JSON Schema.\n"
+        "3. action_type must use only the English enum values listed in the schema.\n"
+        "4. adjustment_ratio must be within [-1, 1]: -1 = pause/full reduction, 0 = no change, positive = scale up.\n"
+        "5. Each recommendation's adjustment_reason must be specific and actionable.\n"
     )
     schema = StrategyPlan.model_json_schema()
     user = "\n\n".join([
-        "# 报告日期",
+        "# Report date",
         report_date,
-        "# 分平台概览（累计）",
+        "# Platform overview (cumulative)",
         platform_df.to_json(orient="records", force_ascii=False),
-        "# 计划明细（累计汇总）",
+        "# Campaign detail (cumulative)",
         plan_df.to_json(orient="records", force_ascii=False),
-        "# 诊断异常",
+        "# Detected anomalies",
         json.dumps(anomalies, ensure_ascii=False, default=str),
-        "# 平台官方规则（RAG 检索结果）",
+        "# Platform best-practice rules (RAG retrieval)",
         rules_text,
-        "# 输出 JSON Schema（严格遵循）",
+        "# Output JSON Schema (strict)",
         json.dumps(schema, ensure_ascii=False),
     ])
     return system, user
 
 
 # --------------------------------------------------------------------------- #
-# 规则引擎回退
+# Rule-engine fallback
 # --------------------------------------------------------------------------- #
 def rule_based_strategy(plan_df, platform_df, anomalies, report_date) -> StrategyPlan:
-    """确定性规则引擎：当无 LLM 或 LLM 输出非法时兜底。"""
+    """Deterministic rule engine used when there is no LLM or the LLM output is invalid."""
     actions: list[StrategyAction] = []
     median = plan_df.groupby("platform")["cpa"].median()
     paused: set[str] = set()
@@ -254,7 +256,7 @@ def rule_based_strategy(plan_df, platform_df, anomalies, report_date) -> Strateg
             actions.append(StrategyAction(
                 plan_id=plan_id, plan_name=row["plan_name"], platform=row["platform"],
                 action_type=ActionType.PAUSE_PLAN, adjustment_ratio=-1.0,
-                adjustment_reason=f"累计消耗 ¥{row['spend']:,.0f} 但转化 0 次，建议暂停止损。",
+                adjustment_reason=f"Spent ${row['spend']:,.0f} with 0 conversions — recommend pausing to stop the bleeding.",
                 confidence=0.9,
             ))
             continue
@@ -265,25 +267,25 @@ def rule_based_strategy(plan_df, platform_df, anomalies, report_date) -> Strateg
             actions.append(StrategyAction(
                 plan_id=plan_id, plan_name=row["plan_name"], platform=row["platform"],
                 action_type=ActionType.REDUCE_BUDGET, adjustment_ratio=-0.3,
-                adjustment_reason=f"CPA ¥{cpa:.1f} 为平台中位数 ¥{med:.1f} 的 {ratio:.1f} 倍，建议降预算 30%。",
+                adjustment_reason=f"CPA ${cpa:.1f} is {ratio:.1f}× the platform median (${med:.1f}) — recommend cutting budget by 30%.",
                 confidence=0.85,
             ))
         elif ratio >= 1.5:
             actions.append(StrategyAction(
                 plan_id=plan_id, plan_name=row["plan_name"], platform=row["platform"],
                 action_type=ActionType.REDUCE_BUDGET, adjustment_ratio=-0.15,
-                adjustment_reason=f"CPA ¥{cpa:.1f} 为平台中位数 ¥{med:.1f} 的 {ratio:.1f} 倍，建议降预算 15%。",
+                adjustment_reason=f"CPA ${cpa:.1f} is {ratio:.1f}× the platform median (${med:.1f}) — recommend cutting budget by 15%.",
                 confidence=0.8,
             ))
         elif ratio <= 0.6 and row["spend"] >= 500:
             actions.append(StrategyAction(
                 plan_id=plan_id, plan_name=row["plan_name"], platform=row["platform"],
                 action_type=ActionType.INCREASE_BUDGET, adjustment_ratio=0.2,
-                adjustment_reason=f"CPA ¥{cpa:.1f} 低于平台中位数 ¥{med:.1f}，预算花满，建议提量 20%。",
+                adjustment_reason=f"CPA ${cpa:.1f} is below the platform median (${med:.1f}) and budget is exhausted — recommend scaling up by 20%.",
                 confidence=0.75,
             ))
 
-    # 受众重叠 -> 调整定向（跳过已建议暂停的计划）
+    # Audience overlap -> adjust targeting (skip campaigns already paused)
     grouped = plan_df[plan_df["audience_id"].ne("")].groupby(["platform", "audience_id"])
     for (platform, audience_id), group in grouped:
         if len(group) < 2:
@@ -294,7 +296,7 @@ def rule_based_strategy(plan_df, platform_df, anomalies, report_date) -> Strateg
             actions.append(StrategyAction(
                 plan_id=row["plan_id"], plan_name=row["plan_name"], platform=platform,
                 action_type=ActionType.ADJUST_AUDIENCE, adjustment_ratio=0.0,
-                adjustment_reason=f"人群包 {audience_id} 被 {len(group)} 个计划共用，互相抢量，建议错开定向或差异化出价。",
+                adjustment_reason=f"Audience {audience_id} is shared by {len(group)} campaigns, causing cannibalization — recommend differentiating targeting or bids.",
                 confidence=0.8,
             ))
 
@@ -315,22 +317,22 @@ def _build_summary(platform_df, anomalies, actions) -> str:
     n_warning = sum(1 for a in anomalies if a["level"] == "warning")
     n_info = sum(1 for a in anomalies if a["level"] == "info")
 
-    parts = [f"累计三平台合计消耗 ¥{total_spend:,.0f}，总转化 {total_conv:,} 次，整体 CPA ¥{total_cpa:.1f}。"]
+    parts = [f"Cumulative spend across all platforms ${total_spend:,.0f}, {total_conv:,} conversions, overall CPA ${total_cpa:.1f}."]
     if n_critical or n_warning or n_info:
-        parts.append(f"诊断发现 {n_critical} 条严重预警、{n_warning} 条提醒、{n_info} 条受众重叠提示。")
+        parts.append(f"Diagnostics found {n_critical} critical, {n_warning} warning, and {n_info} audience-overlap alerts.")
     if total_conv:
         best = platform_df.loc[platform_df["cpa"].idxmin()]
         if pd.notna(best["cpa"]):
-            parts.append(f"表现最佳平台为 {best['platform_name']}（CPA ¥{best['cpa']:.1f}）。")
-    parts.append(f"共生成 {len(actions)} 条策略建议，等待审批。")
+            parts.append(f"Top-performing platform: {best['platform_name']} (CPA ${best['cpa']:.1f}).")
+    parts.append(f"Generated {len(actions)} strategy recommendation(s), awaiting approval.")
     return "".join(parts)
 
 
 # --------------------------------------------------------------------------- #
-# 策略生成入口
+# Strategy generation entry point
 # --------------------------------------------------------------------------- #
 def generate_strategy(df: pd.DataFrame | None = None, force_rule_based: bool = False) -> StrategyPlan:
-    """生成晨间日报与结构化策略；优先 LLM，失败/未配置时回退规则引擎。"""
+    """Generate the Daily Executive Brief and structured strategies; prefer the LLM, fall back to rules."""
     if df is None:
         df = load_data()
 
@@ -354,7 +356,7 @@ def generate_strategy(df: pd.DataFrame | None = None, force_rule_based: bool = F
                     payload["plan_id"] = _new_plan_id()
                 plan = StrategyPlan.model_validate(payload)
             except Exception as exc:  # noqa: BLE001
-                print(f"[策略] Schema 校验失败，回退规则引擎：{exc}")
+                print(f"[strategy] schema validation failed, falling back to rule engine: {exc}")
                 plan = None
 
     if plan is None:
@@ -364,7 +366,7 @@ def generate_strategy(df: pd.DataFrame | None = None, force_rule_based: bool = F
 
 
 # --------------------------------------------------------------------------- #
-# 审批回写
+# Approval write-back
 # --------------------------------------------------------------------------- #
 _APPROVAL_COLUMNS = [
     "approved_at", "strategy_plan_id", "report_date", "platform", "platform_name",
@@ -373,7 +375,7 @@ _APPROVAL_COLUMNS = [
 
 
 def write_approvals(plan: StrategyPlan, statuses: dict[int, str]) -> Path | None:
-    """把已审批（通过/拒绝）的策略动作追加回写到 data/approvals.csv。"""
+    """Append approved (approved/rejected) strategy actions back to data/approvals.csv."""
     rows = []
     for i, a in enumerate(plan.actions):
         sts = statuses.get(i, "pending")

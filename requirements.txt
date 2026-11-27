@@ -1,16 +1,16 @@
-# ---- Web 应用 ----
+# ---- Web app ----
 streamlit>=1.36
 
-# ---- 数据处理 ----
+# ---- Data processing ----
 pandas>=2.0
 numpy>=1.26
 openpyxl>=3.1
 
-# ---- Schema / JSON Schema 约束 ----
+# ---- Schema / JSON Schema constraints ----
 pydantic>=2.5
 
-# ---- LLM 调用（OpenAI 兼容协议，兼容 DeepSeek 等；如需 Anthropic 请另加 anthropic）----
+# ---- LLM call (OpenAI-compatible protocol, works with DeepSeek etc.; add `anthropic` if needed) ----
 openai>=1.30
 
-# ---- 图表（可控配色，遵循统一视觉规范）----
+# ---- Charts (controllable color palette, unified visual spec) ----
 plotly>=5.20

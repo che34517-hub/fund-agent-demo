@@ -1,19 +1,22 @@
-"""从 knowledge_base/ 读取平台官方投放规则并进行简单检索（关键词加权）。"""
+"""Read platform best-practice rules from knowledge_base/ and perform lightweight keyword-weighted retrieval."""
 from __future__ import annotations
 
 from pathlib import Path
 
 KB_DIR = Path(__file__).resolve().parent.parent / "knowledge_base"
 
-# 领域词典：把业务上下文映射到对应平台的规则文档
+# Domain dictionary: map business context to the relevant platform rule documents
 DOMAIN_TERMS = {
-    "抖音千川": ["千川", "抖音", "巨量", "人群包", "重叠", "抢量"],
-    "淘宝直通车": ["直通车", "淘宝", "万相台", "关键词", "出价", "低效", "空耗"],
-    "小红书聚光": ["聚光", "小红书", "种草", "笔记", "搜索"],
+    "Google Ads": ["google", "search", "keyword", "shopping", "low efficiency", "wasted spend", "bid"],
+    "TikTok Ads": ["tiktok", "audience overlap", "overlap", "cannibaliz", "livestream", "in-feed", "creator"],
+    "Meta Ads": ["meta", "facebook", "instagram", "interest", "prospecting", "retargeting", "feed"],
 }
 
-# 通用诊断信号词，用于跨文档匹配
-GENERIC_TERMS = ["重叠", "抢量", "CPA", "低效", "出价", "人群", "转化", "预算", "暂停", "无转化", "骤降"]
+# Generic diagnostic signal words, used for cross-document matching
+GENERIC_TERMS = [
+    "overlap", "cannibaliz", "cpa", "low efficiency", "bid", "audience", "conversion",
+    "budget", "pause", "no conversion", "drop", "spend", "anomaly", "elevated",
+]
 
 
 def list_documents() -> list[Path]:
@@ -21,7 +24,7 @@ def list_documents() -> list[Path]:
 
 
 def load_documents() -> list[dict]:
-    """加载 knowledge_base 下所有 markdown 文档。"""
+    """Load every markdown document under knowledge_base."""
     docs = []
     for p in list_documents():
         docs.append({
@@ -33,22 +36,23 @@ def load_documents() -> list[dict]:
 
 
 def _extract_terms(query: str) -> set[str]:
-    """从查询中提取命中领域词典的关键词。"""
+    """Extract keywords from the query that hit the domain dictionary (case-insensitive)."""
     terms: set[str] = set()
+    q = (query or "").lower()
     for kw_group in DOMAIN_TERMS.values():
         for kw in kw_group:
-            if kw in query:
+            if kw in q:
                 terms.add(kw)
     for kw in GENERIC_TERMS:
-        if kw in query:
+        if kw in q:
             terms.add(kw)
     return terms
 
 
 def _score(doc: dict, terms: set[str]) -> float:
-    """关键词加权评分：标题命中权重更高。"""
-    name = doc["name"]
-    content = doc["content"]
+    """Keyword-weighted scoring: title hits carry more weight (case-insensitive)."""
+    name = doc["name"].lower()
+    content = doc["content"].lower()
     score = 0.0
     for t in terms:
         if t in name:
@@ -58,7 +62,7 @@ def _score(doc: dict, terms: set[str]) -> float:
 
 
 def retrieve(query: str, top_k: int = 2) -> list[dict]:
-    """根据查询检索最相关的规则文档（返回 top_k 篇）。"""
+    """Retrieve the most relevant rule documents for a query (top_k documents)."""
     docs = load_documents()
     terms = _extract_terms(query)
     if not terms:
@@ -69,7 +73,7 @@ def retrieve(query: str, top_k: int = 2) -> list[dict]:
 
 
 def format_context(docs: list[dict]) -> str:
-    """把检索到的规则拼成提示词片段。"""
+    """Join retrieved rules into a prompt fragment."""
     if not docs:
-        return "（未检索到相关规则）"
+        return "(No relevant rules retrieved)"
     return "\n\n".join(f"### {d['name']}\n{d['content']}" for d in docs)

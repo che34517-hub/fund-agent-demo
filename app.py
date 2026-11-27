@@ -1,10 +1,10 @@
-"""AdPilot 多平台广告投放 AI 助手 —— Streamlit 前端仪表盘。
+"""AdPilot multi-platform advertising AI assistant — Streamlit front-end dashboard.
 
-功能：
-- 多平台核心指标总览（KPI + 图表）；
-- 平台明细数据（单通道分析）；
-- 智能诊断预警卡片；
-- 策略建议审批台（逐条审批 + 一键审批回写）。
+Features:
+- Multi-platform KPI overview (KPIs + charts);
+- Platform-level detail (single-channel analysis);
+- Smart diagnostic alert cards;
+- Strategy approval board (per-action approval + one-click write-back).
 """
 from __future__ import annotations
 
@@ -36,18 +36,18 @@ from src.agent import (  # noqa: E402
 )
 from src.schemas import ACTION_TYPE_NAMES, PLATFORM_NAMES  # noqa: E402
 
-st.set_page_config(page_title="AdPilot 多平台广告投放 AI 助手", page_icon="📈", layout="wide")
+st.set_page_config(page_title="AdPilot · Multi-Platform Ads AI Assistant", page_icon="📈", layout="wide")
 
-# ---- 侧边栏现代化样式：隐藏原生圆点，导航项全宽圆角浅色卡片化 ----
+# ---- Sidebar modern styling: hide native radio dots, full-width rounded card-style nav items ----
 NAV_CSS = """
 <style>
-/* 侧边栏整体 */
+/* Sidebar overall */
 section[data-testid="stSidebar"] {
     background: linear-gradient(180deg, #f8fafd 0%, #f1f4fa 100%);
     border-right: 1px solid #e6ebf3;
 }
 
-/* 导航标题样式化为小标题 */
+/* Nav title styled as a small caption */
 div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] {
     font-size: 0.72rem;
     text-transform: uppercase;
@@ -57,7 +57,7 @@ div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] {
     margin-bottom: 0.3rem;
 }
 
-/* 导航项：全宽圆角浅色卡片 */
+/* Nav items: full-width rounded light cards */
 div[data-testid="stRadio"] div[role="radiogroup"] > label {
     display: flex !important;
     align-items: center;
@@ -72,19 +72,19 @@ div[data-testid="stRadio"] div[role="radiogroup"] > label {
                 box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-/* 隐藏原生单选框圆点（仅隐藏含 radio input 的首个 div，保留文字） */
+/* Hide the native radio dot (only the first div containing the radio input, keep the text) */
 div[data-testid="stRadio"] div[role="radiogroup"] > label > div:first-child:has(input[type="radio"]) {
     display: none !important;
 }
 
-/* 悬停效果 */
+/* Hover effect */
 div[data-testid="stRadio"] div[role="radiogroup"] > label:hover {
     background: #eaf0f9 !important;
     border-color: #cdd9ee !important;
     transform: translateX(3px);
 }
 
-/* 选中态：淡蓝高亮 + 加粗 */
+/* Selected state: light blue highlight + bold */
 div[data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) {
     background: #dde9fb !important;
     border-color: #a9c7f0 !important;
@@ -99,23 +99,23 @@ div[data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) * {
 """
 st.markdown(NAV_CSS, unsafe_allow_html=True)
 
-# 统一视觉：平台固定分类色（Okabe-Ito 色盲友好，顺序固定，不随筛选变化）
-PLATFORM_ORDER = ["淘宝直通车", "抖音千川", "小红书聚光", "京东"]
+# Unified visual: fixed platform category colors (Okabe-Ito colorblind-friendly, stable order, unaffected by filters)
+PLATFORM_ORDER = ["Google Ads", "TikTok Ads", "Meta Ads", "Amazon Ads"]
 PALETTE = {
-    "淘宝直通车": "#E69F00",
-    "抖音千川": "#56B4E9",
-    "小红书聚光": "#009E73",
-    "京东": "#CC79A7",
+    "Google Ads": "#E69F00",
+    "TikTok Ads": "#56B4E9",
+    "Meta Ads": "#009E73",
+    "Amazon Ads": "#CC79A7",
 }
 INK = "#3B3B3B"
 GRID = "#E4E4E4"
 
-# 明细表字段中文名（计划级 / 每日级共用）
-COL_CN = {
-    "platform": "平台", "platform_name": "平台名称", "plan_id": "计划ID",
-    "plan_name": "计划名称", "audience_id": "人群包ID", "days": "投放天数",
-    "spend": "消耗", "impressions": "展示", "clicks": "点击",
-    "conversions": "转化", "ctr": "CTR", "cvr": "CVR", "cpa": "CPA",
+# English column names for detail tables (campaign-level / daily-level share the same mapping)
+COL_EN = {
+    "platform": "Platform", "platform_name": "Platform Name", "plan_id": "Campaign ID",
+    "plan_name": "Campaign Name", "audience_id": "Audience ID", "days": "Days",
+    "spend": "Spend", "impressions": "Impressions", "clicks": "Clicks",
+    "conversions": "Conversions", "ctr": "CTR", "cvr": "CVR", "cpa": "CPA",
     "gmv": "GMV", "roi": "ROI",
 }
 
@@ -142,17 +142,17 @@ def _format_ratio(action) -> str:
 
 
 def _actions_frame(actions, statuses) -> pd.DataFrame:
-    cn_status = {"pending": "待审批", "approved": "已通过", "rejected": "已拒绝"}
+    en_status = {"pending": "Pending", "approved": "Approved", "rejected": "Rejected"}
     rows = []
     for i, a in enumerate(actions):
         rows.append({
-            "计划": a.plan_name,
-            "平台": PLATFORM_NAMES.get(a.platform, a.platform),
-            "操作": ACTION_TYPE_NAMES.get(a.action_type.value, a.action_type.value),
-            "调整比例": _format_ratio(a),
-            "调整理由": a.adjustment_reason,
-            "置信度": f"{a.confidence:.0%}",
-            "状态": cn_status[statuses.get(i, "pending")],
+            "Campaign": a.plan_name,
+            "Platform": PLATFORM_NAMES.get(a.platform, a.platform),
+            "Action": ACTION_TYPE_NAMES.get(a.action_type.value, a.action_type.value),
+            "Adjustment": _format_ratio(a),
+            "Reason": a.adjustment_reason,
+            "Confidence": f"{a.confidence:.0%}",
+            "Status": en_status[statuses.get(i, "pending")],
         })
     return pd.DataFrame(rows)
 
@@ -168,9 +168,9 @@ def get_df() -> pd.DataFrame:
 
 
 def _ensure_strategy(view: pd.DataFrame, fingerprint):
-    """按需生成策略（AI 诊断与策略审批两页共用，按 fingerprint 缓存，不重复调用）。"""
+    """Generate the strategy on demand (shared by the AI diagnostics and strategy approval pages; cached by fingerprint to avoid duplicate calls)."""
     if "strategy_plan" not in st.session_state or st.session_state.get("_fp") != fingerprint:
-        with st.spinner("正在生成策略建议…"):
+        with st.spinner("Generating strategy recommendations…"):
             st.session_state.strategy_plan = generate_strategy(view)
             st.session_state._fp = fingerprint
     return st.session_state.strategy_plan
@@ -178,7 +178,7 @@ def _ensure_strategy(view: pd.DataFrame, fingerprint):
 
 ensure_data()
 
-# 数据源：优先使用已导入的各平台数据（多平台联合合并），否则回退到内置模拟数据
+# Data source: prefer imported per-platform data (multi-platform merge), otherwise fall back to built-in mock data
 uploaded_data = st.session_state.get("uploaded_data") or {}
 imported_frames = [
     importer.ensure_writable(r.df) for r in list(uploaded_data.values())
@@ -191,31 +191,31 @@ else:
     df = importer.ensure_writable(get_df())
     data_source = "mock"
 
-# 页面导航标签（4 个核心模块，不含系统设置）
-NAV_OVERVIEW = "📊 广告投放总览"
-NAV_PLATFORM = "📈 平台明细数据"
-NAV_AI = "🤖 AI 智能诊断"
-NAV_STRATEGY = "💡 策略审批与优化"
+# Page nav labels (4 core modules, no settings page)
+NAV_OVERVIEW = "📊 Overview"
+NAV_PLATFORM = "📈 Platform Detail"
+NAV_AI = "🤖 AI Diagnostics"
+NAV_STRATEGY = "💡 Strategy Approvals"
 
 # --------------------------------------------------------------------------- #
-# 侧边栏
+# Sidebar
 # --------------------------------------------------------------------------- #
 with st.sidebar:
     nav = st.sidebar.radio(
-        "🧭 页面导航", [NAV_OVERVIEW, NAV_PLATFORM, NAV_AI, NAV_STRATEGY], key="nav_page"
+        "🧭 Navigation", [NAV_OVERVIEW, NAV_PLATFORM, NAV_AI, NAV_STRATEGY], key="nav_page"
     )
 
-    st.header("📊 数据")
+    st.header("📊 Data")
     platforms_all = sorted(df["platform_name"].unique().tolist())
-    selected = st.multiselect("平台筛选", platforms_all, default=platforms_all)
+    selected = st.multiselect("Platform filter", platforms_all, default=platforms_all)
 
-    st.header("📥 导入广告数据")
+    st.header("📥 Import Ad Data")
     import_platform = st.selectbox(
-        "平台", list(importer.PLATFORM_CODE.keys()), key="import_platform"
+        "Platform", list(importer.PLATFORM_CODE.keys()), key="import_platform"
     )
-    # 每个平台独立的上传控件：切换平台不会复用上一个平台的文件
+    # Per-platform upload widget: switching platform does not reuse the previous platform's file
     uploaded = st.file_uploader(
-        "上传报表（CSV / Excel）",
+        "Upload report (CSV / Excel)",
         type=["csv", "xlsx"],
         key=f"import_file_{import_platform}_{st.session_state.get('import_reset', 0)}",
     )
@@ -229,7 +229,7 @@ with st.sidebar:
                 result.source_name = getattr(uploaded, "name", "")
             except Exception as exc:  # noqa: BLE001
                 result = importer.ImportResult()
-                result.errors.append(f"读取文件失败：{exc}")
+                result.errors.append(f"Failed to read file: {exc}")
             ud = st.session_state.setdefault("uploaded_data", {})
             errs = st.session_state.setdefault("_import_errors", {})
             if result.ok:
@@ -241,21 +241,21 @@ with st.sidebar:
             digests[import_platform] = digest
             st.rerun()
 
-    # 导入状态与错误提示：按平台展示，互不覆盖
+    # Import status and error messages: shown per platform, without overwriting each other
     uploaded_data = st.session_state.get("uploaded_data") or {}
     for pname, r in uploaded_data.items():
         if isinstance(r, importer.ImportResult) and r.ok:
-            st.success(f"✅ 已导入「{pname}」：{r.source_name} · {r.n_rows} 行")
+            st.success(f"✅ Imported `{pname}`: {r.source_name} · {r.n_rows} rows")
     for pname, errs in (st.session_state.get("_import_errors") or {}).items():
-        st.error(f"❌ 「{pname}」导入失败，请修正文件后重试")
+        st.error(f"❌ `{pname}` import failed — fix the file and retry")
         for e in errs:
             st.error(e)
     if uploaded_data:
-        with st.expander("⚠️ 导入提示", expanded=False):
+        with st.expander("⚠️ Import Notes", expanded=False):
             for pname, r in uploaded_data.items():
                 for w in r.warnings:
                     st.caption(f"· [{pname}] " + w)
-        if st.button("🗑 清空已导入数据", use_container_width=True):
+        if st.button("🗑 Clear Imported Data", use_container_width=True):
             st.session_state["import_reset"] = st.session_state.get("import_reset", 0) + 1
             st.session_state["uploaded_data"] = {}
             st.session_state["_upload_digests"] = {}
@@ -264,52 +264,52 @@ with st.sidebar:
                 st.session_state.pop(key, None)
             st.rerun()
 
-    # 底部：模型状态（不设独立设置页，轻量展示）
+    # Footer: model status (lightweight display, no dedicated settings page)
     st.divider()
     if LLM_API_KEY:
-        st.caption(f"🤖 LLM 已启用：`{LLM_MODEL}`")
+        st.caption(f"🤖 LLM enabled: `{LLM_MODEL}`")
     else:
-        st.caption("🤖 规则引擎模式（未配置 API Key）")
+        st.caption("🤖 Rule-engine mode (no API key configured)")
 
 view = df[df["platform_name"].isin(selected)] if selected else df
 if view.empty:
-    st.warning("请至少选择一个平台。")
+    st.warning("Please select at least one platform.")
     st.stop()
 
 fingerprint = tuple(sorted(selected))
 
 # --------------------------------------------------------------------------- #
-# 标题（全局）
+# Title (global)
 # --------------------------------------------------------------------------- #
-st.title("📈 AdPilot · 多平台广告投放 AI 助手")
-st.caption("淘宝直通车 · 抖音千川 · 小红书聚光 · 京东 —— 投放总览 / 平台明细 / 智能诊断 / 策略审批")
+st.title("📈 AdPilot · Multi-Platform Ads AI Assistant")
+st.caption("Google Ads · TikTok Ads · Meta Ads · Amazon Ads — Overview / Platform Detail / AI Diagnostics / Strategy Approvals")
 
 # --------------------------------------------------------------------------- #
-# 页面 1：📊 广告投放总览
+# Page 1: 📊 Overview
 # --------------------------------------------------------------------------- #
 if nav == NAV_OVERVIEW:
     if data_source == "imported":
-        platform_list = "、".join(uploaded_data.keys())
+        platform_list = ", ".join(uploaded_data.keys())
         st.caption(
-            f"📥 当前数据源：已导入 {len(uploaded_data)} 个平台（{platform_list}）· 共 {len(df)} 行"
+            f"📥 Data source: imported {len(uploaded_data)} platform(s) ({platform_list}) · {len(df)} rows total"
         )
-        with st.expander("📥 导入数据预览与字段映射"):
+        with st.expander("📥 Import Preview & Field Mapping"):
             for pname, r in uploaded_data.items():
                 st.markdown(
-                    f"**平台**：{pname}　|　**文件**：`{r.source_name}`　|　**行数**：{r.n_rows}"
+                    f"**Platform**: {pname} | **File**: `{r.source_name}` | **Rows**: {r.n_rows}"
                 )
                 if r.field_map:
-                    st.markdown("字段映射（目标字段 ← 上传文件列）")
+                    st.markdown("Field mapping (target field ← uploaded column)")
                     st.dataframe(
                         pd.DataFrame(
-                            [{"目标字段": k, "上传文件列": v} for k, v in r.field_map.items()]
+                            [{"Target Field": k, "Uploaded Column": v} for k, v in r.field_map.items()]
                         ),
                         hide_index=True,
                         use_container_width=True,
                     )
                 if r.unrecognized:
-                    st.caption("未被使用的列：" + "、".join(r.unrecognized))
-            st.markdown("**合并数据预览（前 10 行）**")
+                    st.caption("Unused columns: " + ", ".join(r.unrecognized))
+            st.markdown("**Merged data preview (first 10 rows)**")
             st.dataframe(df.head(10), hide_index=True, use_container_width=True)
 
     total_spend = view["spend"].sum()
@@ -326,43 +326,43 @@ if nav == NAV_OVERVIEW:
     total_roi = total_gmv / total_spend if (has_gmv and total_spend) else float("nan")
 
     k1, k2, k3, k4, k5, k6, k7 = st.columns(7)
-    k1.metric("总消耗", f"¥{total_spend:,.0f}")
-    k2.metric("转化量", f"{total_conv:,}" if has_conv else "—")
-    k3.metric("总成交额 GMV", f"¥{total_gmv:,.0f}" if pd.notna(total_gmv) else "—")
-    k4.metric("整体 ROI", f"{total_roi:.2f}" if pd.notna(total_roi) else "—")
-    k5.metric("整体 CPA", f"¥{overall_cpa:,.1f}" if (has_conv and total_conv) else "—")
-    k6.metric("点击率 CTR", f"{total_clicks / total_imp:.2%}" if (has_imp and total_imp) else "—")
-    k7.metric("活跃计划", f"{n_plans}")
+    k1.metric("Total Spend", f"${total_spend:,.0f}")
+    k2.metric("Conversions", f"{total_conv:,}" if has_conv else "—")
+    k3.metric("Total GMV", f"${total_gmv:,.0f}" if pd.notna(total_gmv) else "—")
+    k4.metric("Overall ROI", f"{total_roi:.2f}" if pd.notna(total_roi) else "—")
+    k5.metric("Overall CPA", f"${overall_cpa:,.1f}" if (has_conv and total_conv) else "—")
+    k6.metric("CTR", f"{total_clicks / total_imp:.2%}" if (has_imp and total_imp) else "—")
+    k7.metric("Active Campaigns", f"{n_plans}")
 
-    st.subheader("📊 多平台核心指标")
+    st.subheader("📊 Cross-Platform KPIs")
     pf = platform_summary(view).sort_values("spend", ascending=False)
 
     left, right = st.columns(2)
     with left:
-        st.markdown("**总消耗（按平台）**")
+        st.markdown("**Total Spend by Platform**")
         fig = go.Figure(go.Bar(
             x=pf["platform_name"],
             y=pf["spend"],
             marker_color=[PALETTE.get(n, "#888888") for n in pf["platform_name"]],
-            text=[f"¥{v:,.0f}" for v in pf["spend"]],
+            text=[f"${v:,.0f}" for v in pf["spend"]],
             textposition="outside",
-            hovertemplate="%{x}<br>消耗 ¥%{y:,.0f}<extra></extra>",
+            hovertemplate="%{x}<br>Spend $%{y:,.0f}<extra></extra>",
         ))
         st.plotly_chart(_chart_layout(fig), use_container_width=True)
 
     with right:
-        st.markdown("**整体 CPA（按平台）**")
+        st.markdown("**Overall CPA by Platform**")
         fig = go.Figure(go.Bar(
             x=pf["platform_name"],
             y=pf["cpa"],
             marker_color=[PALETTE.get(n, "#888888") for n in pf["platform_name"]],
-            text=[f"¥{v:,.1f}" if pd.notna(v) else "—" for v in pf["cpa"]],
+            text=[f"${v:,.1f}" if pd.notna(v) else "—" for v in pf["cpa"]],
             textposition="outside",
-            hovertemplate="%{x}<br>CPA ¥%{y:,.1f}<extra></extra>",
+            hovertemplate="%{x}<br>CPA $%{y:,.1f}<extra></extra>",
         ))
         st.plotly_chart(_chart_layout(fig), use_container_width=True)
 
-    st.markdown("**全周期 CPA 趋势**")
+    st.markdown("**Full-Cycle CPA Trend**")
     daily = view.groupby(["date", "platform_name"], as_index=False).agg(
         spend=("spend", "sum"), conversions=("conversions", "sum")
     )
@@ -378,17 +378,17 @@ if nav == NAV_OVERVIEW:
             x=d["date"], y=d["cpa"], name=name, mode="lines+markers",
             line=dict(color=color, width=2),
             marker=dict(size=6, color=color),
-            hovertemplate=f"{name}<br>%{{x|%m-%d}} CPA ¥%{{y:,.1f}}<extra></extra>",
+            hovertemplate=f"{name}<br>%{{x|%m-%d}} CPA $%{{y:,.1f}}<extra></extra>",
         ))
         last = d.iloc[-1]
         if pd.notna(last["cpa"]):
             fig.add_annotation(
-                x=last["date"], y=last["cpa"], text=f"¥{last['cpa']:.0f}",
+                x=last["date"], y=last["cpa"], text=f"${last['cpa']:.0f}",
                 showarrow=False, xanchor="left", xshift=6, font=dict(color=color, size=12),
             )
     st.plotly_chart(_chart_layout(fig, showlegend=True), use_container_width=True)
 
-    if st.button("🔄 重新生成模拟数据", use_container_width=True):
+    if st.button("🔄 Regenerate Mock Data", use_container_width=True):
         write_csv(generate_data(seed=random.randint(1, 1_000_000)))
         get_df.clear()
         for key in ("strategy_plan", "action_statuses", "_fp"):
@@ -396,15 +396,15 @@ if nav == NAV_OVERVIEW:
         st.rerun()
 
 # --------------------------------------------------------------------------- #
-# 页面 2：📈 平台明细数据
+# Page 2: 📈 Platform Detail
 # --------------------------------------------------------------------------- #
 elif nav == NAV_PLATFORM:
-    st.subheader("📈 平台明细数据")
+    st.subheader("📈 Platform Detail")
     platform_names = sorted(view["platform_name"].unique().tolist())
-    plat = st.selectbox("选择广告渠道", platform_names, key="detail_platform")
+    plat = st.selectbox("Select ad channel", platform_names, key="detail_platform")
     pview = view[view["platform_name"] == plat]
     if pview.empty:
-        st.info("该平台暂无数据。")
+        st.info("No data available for this platform yet.")
     else:
         ps = platform_summary(pview).iloc[0]
         has_gmv = "gmv" in pview.columns and bool(pview["gmv"].notna().any())
@@ -412,14 +412,14 @@ elif nav == NAV_PLATFORM:
         roi = gmv / float(ps["spend"]) if (has_gmv and ps["spend"]) else float("nan")
 
         m1, m2, m3, m4, m5, m6 = st.columns(6)
-        m1.metric("总消耗", f"¥{ps['spend']:,.0f}")
-        m2.metric("转化量", f"{int(ps['conversions']):,}")
-        m3.metric("CPA", f"¥{ps['cpa']:,.1f}" if pd.notna(ps['cpa']) else "—")
-        m4.metric("点击率 CTR", f"{ps['ctr']:.2%}" if pd.notna(ps['ctr']) else "—")
-        m5.metric("GMV", f"¥{gmv:,.0f}" if pd.notna(gmv) else "—")
+        m1.metric("Total Spend", f"${ps['spend']:,.0f}")
+        m2.metric("Conversions", f"{int(ps['conversions']):,}")
+        m3.metric("CPA", f"${ps['cpa']:,.1f}" if pd.notna(ps['cpa']) else "—")
+        m4.metric("CTR", f"{ps['ctr']:.2%}" if pd.notna(ps['ctr']) else "—")
+        m5.metric("GMV", f"${gmv:,.0f}" if pd.notna(gmv) else "—")
         m6.metric("ROI", f"{roi:.2f}" if pd.notna(roi) else "—")
 
-        st.markdown(f"**{plat} · 总消耗与 CPA 趋势**")
+        st.markdown(f"**{plat} · Spend & CPA Trend**")
         daily = pview.groupby("date", as_index=False).agg(
             spend=("spend", "sum"), conversions=("conversions", "sum")
         )
@@ -427,47 +427,47 @@ elif nav == NAV_PLATFORM:
 
         fig = go.Figure()
         fig.add_trace(go.Bar(
-            x=daily["date"], y=daily["spend"], name="消耗",
+            x=daily["date"], y=daily["spend"], name="Spend",
             marker_color=PALETTE.get(plat, "#888888"),
-            hovertemplate="%{x|%m-%d}<br>消耗 ¥%{y:,.0f}<extra></extra>",
+            hovertemplate="%{x|%m-%d}<br>Spend $%{y:,.0f}<extra></extra>",
         ))
         fig.add_trace(go.Scatter(
             x=daily["date"], y=daily["cpa"], name="CPA", mode="lines+markers",
             line=dict(color="#E69F00", width=2.5),
             marker=dict(size=6, color="#E69F00"), yaxis="y2",
-            hovertemplate="%{x|%m-%d}<br>CPA ¥%{y:,.1f}<extra></extra>",
+            hovertemplate="%{x|%m-%d}<br>CPA $%{y:,.1f}<extra></extra>",
         ))
         fig.update_layout(yaxis2=dict(overlaying="y", side="right", showgrid=False, title="CPA"))
         st.plotly_chart(_chart_layout(fig, showlegend=True), use_container_width=True)
 
-        with st.expander(f"📋 {plat} · 计划明细数据", expanded=True):
+        with st.expander(f"📋 {plat} · Campaign Detail", expanded=True):
             st.dataframe(
-                plan_summary(pview).rename(columns=COL_CN),
+                plan_summary(pview).rename(columns=COL_EN),
                 use_container_width=True, hide_index=True,
             )
 
         daily_cols = ["date", "plan_name", "spend", "impressions", "clicks", "conversions", "cpa"]
         if "gmv" in pview.columns:
             daily_cols += ["gmv", "roi"]
-        daily_cn = {c: COL_CN.get(c, c) for c in daily_cols}
-        with st.expander(f"🗓️ {plat} · 每日明细数据"):
+        daily_en = {c: COL_EN.get(c, c) for c in daily_cols}
+        with st.expander(f"🗓️ {plat} · Daily Detail"):
             st.dataframe(
-                pview[daily_cols].sort_values("date").rename(columns=daily_cn),
+                pview[daily_cols].sort_values("date").rename(columns=daily_en),
                 use_container_width=True, hide_index=True,
             )
 
 # --------------------------------------------------------------------------- #
-# 页面 3：🤖 AI 智能诊断
+# Page 3: 🤖 AI Diagnostics
 # --------------------------------------------------------------------------- #
 elif nav == NAV_AI:
-    st.subheader("🩺 智能诊断预警")
+    st.subheader("🩺 Smart Diagnostics")
     anomalies = detect_anomalies(view)
     if not anomalies:
-        st.success("未发现异常，所有计划表现健康。")
+        st.success("No anomalies detected — all campaigns are healthy.")
     for a in anomalies:
         level = a["level"]
         icon = {"critical": "🚨", "warning": "⚠️", "info": "ℹ️"}[level]
-        body = f"{icon} **{a['title']}**  \n{a['detail']}  \n*平台：{a['platform_name']}*"
+        body = f"{icon} **{a['title']}**  \n{a['detail']}  \n*Platform: {a['platform_name']}*"
         if level == "critical":
             st.error(body)
         elif level == "warning":
@@ -476,17 +476,17 @@ elif nav == NAV_AI:
             st.info(body)
 
     plan = _ensure_strategy(view, fingerprint)
-    st.subheader("🌅 晨间日报")
+    st.subheader("🌅 Daily Executive Brief")
     st.info(plan.summary)
-    st.caption("💡 结构化策略建议（预算调整 / 优化方案）请在「💡 策略审批与优化」页面查看并审批。")
+    st.caption("💡 Structured strategy recommendations (budget changes / optimizations) are available on the 💡 Strategy Approvals page.")
 
 # --------------------------------------------------------------------------- #
-# 页面 4：💡 策略审批与优化
+# Page 4: 💡 Strategy Approvals
 # --------------------------------------------------------------------------- #
 elif nav == NAV_STRATEGY:
     plan = _ensure_strategy(view, fingerprint)
 
-    st.subheader("✅ 策略建议审批台")
+    st.subheader("✅ Strategy Approval Board")
     if st.session_state.get("flash"):
         st.success(st.session_state.flash)
         st.session_state.flash = ""
@@ -496,11 +496,11 @@ elif nav == NAV_STRATEGY:
     statuses = st.session_state.action_statuses
 
     if not plan.actions:
-        st.info("暂无策略建议。")
+        st.info("No strategy recommendations yet.")
     else:
         st.dataframe(_actions_frame(plan.actions, statuses), use_container_width=True, hide_index=True)
 
-        st.markdown("**逐条审批**")
+        st.markdown("**Approve item by item**")
         for i, a in enumerate(plan.actions):
             sts = statuses.get(i, "pending")
             with st.container(border=True):
@@ -513,45 +513,45 @@ elif nav == NAV_STRATEGY:
                 c3.markdown(_format_ratio(a))
                 c4.caption(a.adjustment_reason)
                 if sts == "approved":
-                    c5.success("已通过 ✅")
+                    c5.success("Approved ✅")
                 elif sts == "rejected":
-                    c5.error("已拒绝 ❌")
+                    c5.error("Rejected ❌")
                 else:
                     b1, b2 = c5.columns(2)
-                    if b1.button("通过", key=f"appr_{plan.plan_id}_{i}"):
+                    if b1.button("Approve", key=f"appr_{plan.plan_id}_{i}"):
                         statuses[i] = "approved"
                         st.rerun()
-                    if b2.button("拒绝", key=f"rej_{plan.plan_id}_{i}"):
+                    if b2.button("Reject", key=f"rej_{plan.plan_id}_{i}"):
                         statuses[i] = "rejected"
                         st.rerun()
 
         col_a, col_b, col_c = st.columns(3)
-        if col_a.button("✅ 一键审批全部通过", use_container_width=True):
+        if col_a.button("✅ Approve All", use_container_width=True):
             for i in range(len(plan.actions)):
                 statuses[i] = "approved"
             st.rerun()
-        if col_b.button("❌ 一键全部拒绝", use_container_width=True):
+        if col_b.button("❌ Reject All", use_container_width=True):
             for i in range(len(plan.actions)):
                 statuses[i] = "rejected"
             st.rerun()
-        if col_c.button("💾 回写审批结果", use_container_width=True):
+        if col_c.button("💾 Write Back Approvals", use_container_width=True):
             path = write_approvals(plan, statuses)
             if path is None:
-                st.warning("没有待回写的审批结果，请先通过/拒绝。")
+                st.warning("No approvals to write back — approve/reject first.")
             else:
                 n = sum(1 for v in statuses.values() if v != "pending")
-                st.session_state.flash = f"✅ 已回写 {n} 条审批结果到 `{path.name}`"
+                st.session_state.flash = f"✅ Wrote {n} approval record(s) to `{path.name}`"
                 st.session_state.action_statuses = {}
                 st.rerun()
 
-    if st.button("🧠 重新生成策略", use_container_width=True):
+    if st.button("🧠 Regenerate Strategy", use_container_width=True):
         st.session_state.pop("strategy_plan", None)
         st.session_state.pop("action_statuses", None)
         st.rerun()
 
-    with st.expander("🗂️ 已回写的审批记录"):
+    with st.expander("🗂️ Approval History"):
         approvals = load_approvals()
         if approvals.empty:
-            st.caption("暂无回写记录。")
+            st.caption("No records yet.")
         else:
             st.dataframe(approvals, use_container_width=True, hide_index=True)

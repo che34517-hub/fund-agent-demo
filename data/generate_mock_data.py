@@ -1,12 +1,12 @@
-"""生成过去 7 天三平台（淘宝直通车 / 抖音千川 / 小红书聚光）模拟广告计划数据。
+"""Generate 7 days of mock ad-campaign data across three platforms (Google Ads / TikTok Ads / Meta Ads).
 
-故意构造的问题（供 AdPilot 诊断与策略演示）：
-1. 受众重叠：抖音千川多个计划共用同一人群包，互相抢量、CPA 逐日抬升；
-2. CPA 异常：部分计划转化率持续偏低或转化骤降，CPA 显著高于平台中位数；
-3. 无转化空耗：个别计划持续高消耗但零转化。
+Deliberately constructed problems (for AdPilot diagnostics and strategy demos):
+1. Audience overlap: several TikTok Ads campaigns share one audience package, cannibalizing each other and driving CPA up day over day;
+2. CPA anomaly: some campaigns have persistently low conversion rates or a conversion drop, with CPA well above the platform median;
+3. Zero-conversion waste: individual campaigns keep spending heavily with zero conversions.
 
-用法：
-    python data/generate_mock_data.py          # 直接运行生成 CSV
+Usage:
+    python data/generate_mock_data.py          # run directly to write the CSV
     from data.generate_mock_data import generate_data, write_csv
 """
 from __future__ import annotations
@@ -19,45 +19,45 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = DATA_DIR / "mock_ads_7d.csv"
 
-# 平台基线：cpm(千次展示成本/元)、ctr(点击率)、cvr(转化率)
+# Platform baselines: cpm (cost per thousand impressions / USD), ctr, cvr
 PLATFORMS = {
-    "taobao_ztc": {"name": "淘宝直通车", "cpm": 25.0, "ctr": 0.035, "cvr": 0.08},
-    "douyin_qc": {"name": "抖音千川", "cpm": 18.0, "ctr": 0.025, "cvr": 0.05},
-    "xhs_jg": {"name": "小红书聚光", "cpm": 30.0, "ctr": 0.015, "cvr": 0.045},
+    "google_ads": {"name": "Google Ads", "cpm": 25.0, "ctr": 0.035, "cvr": 0.08},
+    "tiktok_ads": {"name": "TikTok Ads", "cpm": 18.0, "ctr": 0.025, "cvr": 0.05},
+    "meta_ads": {"name": "Meta Ads", "cpm": 30.0, "ctr": 0.015, "cvr": 0.045},
 }
 
 # (platform, plan_id, plan_name, objective, audience_id, audience_tags, base_spend, anomaly)
 # anomaly: None | "audience_overlap" | "cpa_high" | "cpa_slump" | "no_conversion" | "high_performer"
 PLANS = [
-    # 淘宝直通车
-    ("taobao_ztc", "ZTC-1001", "美妆-品牌词-精准", "品牌词卡位", "AUD-ZTC-BEAUTY-BRAND", ["美妆", "品牌词", "高意向"], 1200.0, None),
-    ("taobao_ztc", "ZTC-1002", "美妆-长尾词-控本", "长尾词控本", "AUD-ZTC-BEAUTY-LONGTAIL", ["美妆", "长尾词"], 900.0, None),
-    ("taobao_ztc", "ZTC-1003", "家居-大词-出价偏高", "大词抢量", "AUD-ZTC-HOME-BIGWORD", ["家居", "大词", "泛流量"], 1500.0, "cpa_high"),
-    ("taobao_ztc", "ZTC-1004", "服饰-季节词-转化骤降", "季节词拉新", "AUD-ZTC-CLOTH-SEASON", ["服饰", "季节词"], 1100.0, "cpa_slump"),
-    ("taobao_ztc", "ZTC-1005", "家居-大词-无转化空耗", "大词测试", "AUD-ZTC-HOME-TEST", ["家居", "大词", "测试"], 800.0, "no_conversion"),
-    # 抖音千川（前三个共用同一人群包 -> 受众重叠）
-    ("douyin_qc", "QC-A-101", "美妆-25-35女性-达人种草", "直播间引流", "AUD-FEMALE-25-35", ["女性", "25-35", "美妆兴趣"], 2000.0, "audience_overlap"),
-    ("douyin_qc", "QC-A-102", "美妆-25-35女性-商品卡", "商品购买", "AUD-FEMALE-25-35", ["女性", "25-35", "美妆兴趣"], 1800.0, "audience_overlap"),
-    ("douyin_qc", "QC-A-103", "美妆-25-35女性-直播间", "直播间成交", "AUD-FEMALE-25-35", ["女性", "25-35", "美妆兴趣"], 1600.0, "audience_overlap"),
-    ("douyin_qc", "QC-B-201", "服饰-18-24女性-信息流", "短视频种草", "AUD-FEMALE-18-24", ["女性", "18-24", "服饰兴趣"], 1200.0, None),
-    # 小红书聚光
-    ("xhs_jg", "XHS-5001", "美妆-搜索广告-核心词", "搜索卡位", "AUD-XHS-BEAUTY-SEARCH", ["美妆", "搜索", "高意向"], 800.0, None),
-    ("xhs_jg", "XHS-5002", "家居-信息流-种草", "笔记种草", "AUD-XHS-HOME-FEED", ["家居", "信息流"], 700.0, None),
-    ("xhs_jg", "XHS-5003", "母婴-笔记加热-高转化", "笔记加热", "AUD-XHS-MOM-NOTE", ["母婴", "笔记加热"], 600.0, "high_performer"),
+    # Google Ads (search / keyword)
+    ("google_ads", "GGL-1001", "Beauty_Brand_Exact", "Brand keyword capture", "AUD-GGL-BEAUTY-BRAND", ["beauty", "brand", "high-intent"], 1200.0, None),
+    ("google_ads", "GGL-1002", "Beauty_Longtail_ROI", "Long-tail keyword control", "AUD-GGL-BEAUTY-LONGTAIL", ["beauty", "long-tail"], 900.0, None),
+    ("google_ads", "GGL-1003", "Home_Decor_Broad_BidHigh", "Broad keyword scaling", "AUD-GGL-HOME-BROAD", ["home decor", "broad match", "prospecting"], 1500.0, "cpa_high"),
+    ("google_ads", "GGL-1004", "Apparel_Seasonal_Slump", "Seasonal keyword acquisition", "AUD-GGL-APPAREL-SEASONAL", ["apparel", "seasonal"], 1100.0, "cpa_slump"),
+    ("google_ads", "GGL-1005", "Home_Decor_Broad_NoConv", "Broad keyword test", "AUD-GGL-HOME-TEST", ["home decor", "broad match", "test"], 800.0, "no_conversion"),
+    # TikTok Ads (short video / livestream; first three share one audience -> overlap)
+    ("tiktok_ads", "TTK-A-101", "Beauty_25-35_Creator", "Livestream traffic", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 2000.0, "audience_overlap"),
+    ("tiktok_ads", "TTK-A-102", "Beauty_25-35_ProductCard", "Catalog sales", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1800.0, "audience_overlap"),
+    ("tiktok_ads", "TTK-A-103", "Beauty_25-35_LiveRoom", "Live conversion", "AUD-FEMALE-25-35", ["female", "25-35", "beauty interest"], 1600.0, "audience_overlap"),
+    ("tiktok_ads", "TTK-B-201", "Apparel_18-24_InFeed", "In-feed seeding", "AUD-FEMALE-18-24", ["female", "18-24", "apparel interest"], 1200.0, None),
+    # Meta Ads (social feed / interest)
+    ("meta_ads", "META-5001", "Beauty_Interest_Prospecting", "Interest prospecting", "AUD-META-BEAUTY-INTEREST", ["beauty", "interest", "high-intent"], 800.0, None),
+    ("meta_ads", "META-5002", "Home_Decor_Feed_Seeding", "Feed seeding", "AUD-META-HOME-FEED", ["home decor", "feed"], 700.0, None),
+    ("meta_ads", "META-5003", "Baby_Note_Boost_HighConv", "Post boost", "AUD-META-BABY-NOTE", ["baby care", "post boost"], 600.0, "high_performer"),
 ]
 
 
 def _apply_anomaly(anomaly: str | None, day_idx: int, days: int, cpm: float, cvr: float) -> tuple[float, float]:
-    """按异常类型对当日 CPM / CVR 施加干扰，制造可被诊断的异常信号。"""
+    """Inject CPM / CVR perturbations by anomaly type to create detectable signals."""
     if anomaly == "audience_overlap":
-        # 重叠计划互相抢量：CPM 逐日抬升、CVR 逐日下滑（最低保留 30%）
+        # Overlapping campaigns cannibalize each other: CPM climbs daily, CVR declines daily (floor 30%)
         cpm *= 1.0 + 0.12 * day_idx
         cvr *= max(0.3, 1.0 - 0.10 * day_idx)
     elif anomaly == "cpa_high":
-        # 持续低效：转化率长期偏低
+        # Persistently inefficient: conversion rate chronically low
         cvr *= 0.2
     elif anomaly == "cpa_slump":
-        # 转化骤降：最后三天转化率崩坏
+        # Conversion drop: conversion rate collapses in the last three days
         if day_idx >= days - 3:
             cvr *= 0.2
     elif anomaly == "no_conversion":
@@ -68,7 +68,7 @@ def _apply_anomaly(anomaly: str | None, day_idx: int, days: int, cpm: float, cvr
 
 
 def generate_data(days: int = 7, seed: int = 42) -> list[dict]:
-    """生成 `days` 天的计划级每日指标明细。"""
+    """Generate `days` days of campaign-level daily metric rows."""
     rng = random.Random(seed)
     end = date.today()
     start = end - timedelta(days=days - 1)
@@ -81,7 +81,7 @@ def generate_data(days: int = 7, seed: int = 42) -> list[dict]:
 
         for day_idx in range(days):
             d = start + timedelta(days=day_idx)
-            weekday_factor = 1.0 if d.weekday() < 5 else 0.8  # 周末消耗略低
+            weekday_factor = 1.0 if d.weekday() < 5 else 0.8  # slightly lower weekend spend
             spend = base_spend * weekday_factor * rng.uniform(0.9, 1.1)
 
             cpm, cvr = _apply_anomaly(anomaly, day_idx, days, cfg["cpm"], cfg["cvr"])
@@ -116,7 +116,7 @@ def generate_data(days: int = 7, seed: int = 42) -> list[dict]:
 
 
 def write_csv(rows: list[dict], path: Path = OUTPUT_PATH) -> Path:
-    """将明细行写入 CSV，返回写入路径。"""
+    """Write detail rows to CSV and return the path."""
     fieldnames = list(rows[0].keys())
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -128,4 +128,4 @@ def write_csv(rows: list[dict], path: Path = OUTPUT_PATH) -> Path:
 if __name__ == "__main__":
     data = generate_data()
     out = write_csv(data)
-    print(f"已生成 {len(data)} 行模拟数据 -> {out}")
+    print(f"Generated {len(data)} mock data rows -> {out}")
